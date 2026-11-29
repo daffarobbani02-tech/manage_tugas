@@ -1,17 +1,20 @@
 from datetime import date
+import os
 
 import customtkinter
+from dotenv import load_dotenv
 
-from main import siapkan_data 
-from services import PengaturBeban
+from main import siapkan_data
+from services import PengaturBeban, AsistenAI, GeminiAI, LayananAIOffline
 from .helper import format_tanggal
+from .panel_ai import PanelAI
 from .panel_analisis import PanelAnalisis
 from .panel_daftar import PanelDaftar
 from .panel_data import PanelData
 from .panel_tambah import PanelTambah
 
-customtkinter.set_appearance_mode("dark")     
-customtkinter.set_default_color_theme("green")  
+customtkinter.set_appearance_mode("dark")
+customtkinter.set_default_color_theme("green")
 
 
 class AplikasiGUI(customtkinter.CTk):
@@ -26,6 +29,7 @@ class AplikasiGUI(customtkinter.CTk):
 
         self.service = PengaturBeban()
         siapkan_data(self.service, self.hari_ini())
+        self.asisten_ai, self.ai_online = self._siapkan_asisten_ai()
 
         self.header = customtkinter.CTkLabel(
             self, text="", anchor="w",
@@ -39,6 +43,7 @@ class AplikasiGUI(customtkinter.CTk):
         for nama, kelas in (("Daftar Tugas", PanelDaftar),
                             ("Tambah", PanelTambah),
                             ("Analisis", PanelAnalisis),
+                            ("Asisten AI", PanelAI),
                             ("Data", PanelData)):
             tab = self.tabview.add(nama)
             tab.grid_columnconfigure(0, weight=1)
@@ -48,6 +53,17 @@ class AplikasiGUI(customtkinter.CTk):
             self.daftar_panel.append(panel)
 
         self.segarkan_semua()
+
+    def _siapkan_asisten_ai(self):
+        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        load_dotenv(os.path.join(root_dir, ".env"))
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        if api_key and not api_key.startswith("masukkan_api_key"):
+            try:
+                return AsistenAI(GeminiAI(api_key)), True
+            except Exception:
+                pass
+        return AsistenAI(LayananAIOffline()), False
 
     def hari_ini(self):
         return date.today()
