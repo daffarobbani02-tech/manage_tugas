@@ -35,7 +35,7 @@ class TugasPribadi(Tugas):
     """Tugas pribadi. Paling fleksibel, jadi skornya diturunkan."""
 
     def hitung_prioritas(self, hari_ini):
-        return self.skor_urgensi(hari_ini) * 0.7
+        return self.skor_urgensi(hari_ini) 
 
     def __str__(self):
         return f"{super().__str__()} | Pribadi"
