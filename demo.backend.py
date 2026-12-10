@@ -18,12 +18,13 @@ def judul(teks):
 
 
 # --- siapkan layanan AI (online jika ada API key, kalau tidak offline) ---
-kunci = os.getenv("GEMINI_API_KEY", "").strip()
+asisten = AsistenAI(LayananAIOffline())
 if kunci and not kunci.startswith("masukkan_api_key"):
-    asisten = AsistenAI(GeminiAI(kunci))
-else:
-    asisten = AsistenAI(LayananAIOffline())
-print("AI online:", asisten.online)
+    try:
+        asisten = AsistenAI(GeminiAI(kunci))
+    except Exception as e:
+        print("Gemini tidak bisa dipakai, memakai mode offline:", e)
+
 
 # --- simpan otomatis ke file sementara (tidak menyentuh data.json aslimu) ---
 folder = tempfile.mkdtemp()
