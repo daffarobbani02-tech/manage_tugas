@@ -5,8 +5,9 @@ from .matakuliah import MataKuliah
 class TugasKuliah(Tugas):
     """Tugas dari mata kuliah. Bobot nilai besar menaikkan prioritas."""
 
-    def __init__(self, kode, judul, deadline, estimasi_jam, matkul: MataKuliah, bobot):
-        super().__init__(kode, judul, deadline, estimasi_jam)
+    def __init__(self, kode, judul, deadline, estimasi_jam, matkul: MataKuliah, bobot,
+                 detail=""):
+        super().__init__(kode, judul, deadline, estimasi_jam, detail)
         self.matkul = matkul
         self.bobot = bobot  # persen terhadap nilai akhir, contoh 20
 
@@ -20,8 +21,8 @@ class TugasKuliah(Tugas):
 class TugasKelompok(Tugas):
     """Tugas kelompok. Butuh koordinasi, jadi prioritas ditambah tetap."""
 
-    def __init__(self, kode, judul, deadline, estimasi_jam, jumlah_anggota):
-        super().__init__(kode, judul, deadline, estimasi_jam)
+    def __init__(self, kode, judul, deadline, estimasi_jam, jumlah_anggota, detail=""):
+        super().__init__(kode, judul, deadline, estimasi_jam, detail)
         self.jumlah_anggota = jumlah_anggota
 
     def hitung_prioritas(self, hari_ini):
@@ -35,7 +36,7 @@ class TugasPribadi(Tugas):
     """Tugas pribadi. Paling fleksibel, jadi skornya diturunkan."""
 
     def hitung_prioritas(self, hari_ini):
-        return self.skor_urgensi(hari_ini) 
+        return self.skor_urgensi(hari_ini) * 0.7
 
     def __str__(self):
         return f"{super().__str__()} | Pribadi"

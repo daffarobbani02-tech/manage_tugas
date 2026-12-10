@@ -21,6 +21,11 @@ def valid_anggota(jumlah):
     return isinstance(jumlah, int) and not isinstance(jumlah, bool) and jumlah >= 2
 
 
+def valid_detail(teks):
+    """Detail tugas: teks (boleh kosong), maksimal 1000 karakter."""
+    return isinstance(teks, str) and len(teks) <= 1000
+
+
 def parse_tanggal(teks):
     """Ubah teks DD-MM-YYYY menjadi objek date. ValueError jika tidak valid."""
     try:

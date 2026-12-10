@@ -8,11 +8,15 @@ class Tugas(ABC):
     wajib ditulis oleh class anak.
     """
 
-    def __init__(self, kode, judul, deadline, estimasi_jam):
+    def __init__(self, kode, judul, deadline, estimasi_jam, detail=""):
         self.kode = kode
         self.judul = judul
         self.deadline = deadline          # objek datetime.date
         self.estimasi_jam = estimasi_jam  # jam pengerjaan
+        self.detail = detail              # ketentuan khusus dari dosen
+        self.estimasi_sumber = "user"     # "user", "ai", atau "cadangan"
+        self.alasan_estimasi = ""         # alasan singkat jika estimasi dari AI
+        self.jam_aktual = 0.0             # total jam kerja dari stopwatch
         self.selesai = False
 
     @abstractmethod
