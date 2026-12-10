@@ -1,52 +1,72 @@
-from abc import ABC, abstractmethod
+import time
+from datetime import datetime
+
+from models import SesiBelajar
 
 
-class Tugas(ABC):
-    """Class induk (abstract) untuk semua jenis tugas.
+class Stopwatch:
+    """Mengukur lama user mengerjakan tugas atau belajar.
 
-    Rumus prioritas berbeda tiap jenis, jadi hitung_prioritas()
-    wajib ditulis oleh class anak.
+    Alur status: berhenti -> mulai() -> berjalan <-> jeda() / lanjut()
+    -> berhenti() mencatat satu SesiBelajar ke PengaturBeban.
     """
 
-    def __init__(self, kode, judul, deadline, estimasi_jam, detail=""):
-        self.kode = kode
-        self.judul = judul
-        self.deadline = deadline          # objek datetime.date
-        self.estimasi_jam = estimasi_jam  # jam pengerjaan
-        self.detail = detail              # ketentuan khusus dari dosen
-        self.estimasi_sumber = "user"     # "user", "ai", atau "cadangan"
-        self.alasan_estimasi = ""         # alasan singkat jika estimasi dari AI
-        self.jam_aktual = 0.0             # total jam kerja dari stopwatch
-        self.selesai = False
+    def __init__(self, service, jam=time.monotonic, sekarang=datetime.now):
+        self._service = service
+        self._jam = jam              # bisa diganti jam palsu saat testing
+        self._sekarang = sekarang
+        self._status = "berhenti"    # "berhenti", "berjalan", atau "jeda"
+        self._kode = None
+        self._waktu_mulai = None
+        self._terkumpul = 0.0        # detik dari bagian yang sudah selesai
+        self._titik = 0.0            # penanda jam saat bagian terakhir dimulai
 
-    @abstractmethod
-    def hitung_prioritas(self, hari_ini):
-        pass
+    @property
+    def status(self):
+        return self._status
 
-    def sisa_hari(self, hari_ini):
-        """Selisih hari menuju deadline (negatif jika sudah lewat)."""
-        return (self.deadline - hari_ini).days
+    @property
+    def kode_tugas(self):
+        return self._kode
 
-    def skor_urgensi(self, hari_ini):
-        """Skor dasar dari sisa hari, dipakai oleh semua class anak."""
-        sisa = self.sisa_hari(hari_ini)
-        if sisa < 0:
-            return 100
-        if sisa <= 1:
-            return 80
-        if sisa <= 3:
-            return 60
-        if sisa <= 7:
-            return 40
-        return 20
+    def detik_berjalan(self):
+        """Total detik kerja sejauh ini, untuk ditampilkan GUI tiap detik."""
+        if self._status == "berjalan":
+            return self._terkumpul + (self._jam() - self._titik)
+        return self._terkumpul
 
-    def tandai_selesai(self):
-        if self.selesai:
-            raise ValueError("Tugas sudah ditandai selesai.")
-        self.selesai = True
+    def mulai(self, kode_tugas=None):
+        if self._status != "berhenti":
+            raise ValueError("Stopwatch masih aktif, hentikan dulu.")
+        if kode_tugas is not None:
+            tugas = self._service.cari_tugas(kode_tugas)  # ValueError jika tidak ada
+            if tugas.selesai:
+                raise ValueError("Tugas sudah selesai, tidak bisa diukur lagi.")
+        self._kode = kode_tugas
+        self._waktu_mulai = self._sekarang()
+        self._terkumpul = 0.0
+        self._titik = self._jam()
+        self._status = "berjalan"
 
-    def __str__(self):
-        status = "selesai" if self.selesai else "belum selesai"
-        tanggal = self.deadline.strftime("%d-%m-%Y")
-        return (f"[{self.kode}] {self.judul} | deadline {tanggal} "
-                f"| {self.estimasi_jam} jam | {status}")
+    def jeda(self):
+        if self._status != "berjalan":
+            raise ValueError("Stopwatch tidak sedang berjalan.")
+        self._terkumpul = self.detik_berjalan()
+        self._status = "jeda"
+
+    def lanjut(self):
+        if self._status != "jeda":
+            raise ValueError("Stopwatch tidak sedang dijeda.")
+        self._titik = self._jam()
+        self._status = "berjalan"
+
+    def berhenti(self):
+        """Hentikan dan catat sesinya. Mengembalikan objek SesiBelajar."""
+        if self._status == "berhenti":
+            raise ValueError("Stopwatch belum dimulai.")
+        sesi = SesiBelajar(self._kode, self._waktu_mulai, self.detik_berjalan())
+        self._service.tambah_sesi(sesi)
+        self._status = "berhenti"
+        self._kode = None
+        self._terkumpul = 0.0
+        return sesi
