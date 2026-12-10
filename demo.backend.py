@@ -17,7 +17,7 @@ def judul(teks):
     print(f"\n=== {teks} ===")
 
 
-# --- siapkan layanan AI (online jika ada API key, kalau tidak offline) ---
+
 kunci = os.getenv("GEMINI_API_KEY", "").strip()
 if kunci and not kunci.startswith("masukkan_api_key"):
     asisten = AsistenAI(GeminiAI(kunci))
@@ -25,7 +25,7 @@ else:
     asisten = AsistenAI(LayananAIOffline())
 print("AI online:", asisten.online)
 
-# --- simpan otomatis ke file sementara (tidak menyentuh data.json aslimu) ---
+
 folder = tempfile.mkdtemp()
 path = os.path.join(folder, "data_demo.json")
 service = PengaturBeban()
