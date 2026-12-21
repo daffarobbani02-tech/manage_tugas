@@ -1,3 +1,4 @@
+import calendar
 import os
 import threading
 from datetime import date, timedelta
@@ -34,6 +35,7 @@ CHIP_MATI = "#EFEFEF"
 CHIP_HOVER = "#E4E4E4"
 TEKS_GELAP = "#1F2937"
 TEKS_REDUP = "#6B7280"
+TEKS_UTAMA = TEKS_GELAP
 GARIS = "#E8E6DF"
 
 WARNA_KARTU = {
@@ -82,6 +84,9 @@ class AplikasiTugasKu(ctk.CTk):
         self._halaman_aktif = "tugas"
         self._filter_jenis = "Semua"
         self._tampil_selesai = False
+        hari_ini = date.today()
+        self._kal_tahun = hari_ini.year
+        self._kal_bulan = hari_ini.month
 
         # ---- Bangun Layout Utama ----
         self._bangun_kerangka()
@@ -420,13 +425,26 @@ class AplikasiTugasKu(ctk.CTk):
         )
         self.chk_selesai.pack(side="right", padx=(0, 14))
 
-        self.scroll_tugas = ctk.CTkScrollableFrame(
-            frame, fg_color=BG_UTAMA, corner_radius=0
-        )
-        self.scroll_tugas.grid(row=1, column=0, sticky="nsew")
-        for col in range(3):
-            self.scroll_tugas.grid_columnconfigure(col, weight=1, uniform="kartu")
+        area_utama = ctk.CTkFrame(frame, fg_color="transparent")
+        area_utama.grid(row=1, column=0, sticky="nsew", padx=(0, 12), pady=(0, 8))
+        area_utama.grid_columnconfigure(0, weight=1)
+        area_utama.grid_columnconfigure(1, weight=0, minsize=300)
+        area_utama.grid_rowconfigure(0, weight=1)
 
+                # Kiri: daftar baris tugas berurutan
+        self.scroll_tugas = ctk.CTkScrollableFrame(
+                    area_utama, fg_color=BG_UTAMA, corner_radius=0
+                )
+        self.scroll_tugas.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        self.scroll_tugas.grid_columnconfigure(0, weight=1)
+
+                # Kanan: panel kalender (~300 px)
+        self.panel_kalender = ctk.CTkFrame(
+                    area_utama, fg_color=KARTU_PUTIH, corner_radius=16,
+                    border_width=1, border_color=GARIS, width=300
+                )
+        self.panel_kalender.grid(row=0, column=1, sticky="ns")
+        self.panel_kalender.grid_propagate(False)
         self._perbarui_gaya_chip()
 
     def _pilih_filter(self, nama: str):
@@ -479,18 +497,108 @@ class AplikasiTugasKu(ctk.CTk):
                 continue
             daftar.append((t, skor))
 
+        self._gambar_kalender()
+
         if not daftar:
             ctk.CTkLabel(
                 self.scroll_tugas,
                 text="Belum ada tugas di kategori ini.\nKlik tombol + biru di kanan bawah untuk menambahkan.",
                 font=ctk.CTkFont("Segoe UI", 14), text_color=TEKS_REDUP
-            ).grid(row=0, column=0, columnspan=3, pady=60)
+            ).grid(row=0, column=0, pady=60)
             return
 
         hari = date.today()
         for idx, (t, skor) in enumerate(daftar):
-            r, c = divmod(idx, 3)
-            self._buat_kartu_tugas(t, skor, hari, r, c)
+            self._buat_kartu_tugas(t, skor, hari, idx, 0)
+    def _gambar_kalender(self):
+        for w in self.panel_kalender.winfo_children():
+            w.destroy()
+
+        # Header bulan & tahun + tombol navigasi
+        header = ctk.CTkFrame(self.panel_kalender, fg_color="transparent")
+        header.pack(fill="x", padx=16, pady=(16, 10))
+
+        nama_bulan = [
+            "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+        ]
+
+        ctk.CTkButton(
+            header, text="‹", width=28, height=28, corner_radius=8,
+            fg_color="transparent", text_color=TEKS_UTAMA, hover_color="#E5E7EB",
+            font=ctk.CTkFont("Segoe UI", 16, "bold"),
+            command=lambda: self._geser_bulan(-1)
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            header,
+            text=f"{nama_bulan[self._kal_bulan]} {self._kal_tahun}",
+            font=ctk.CTkFont("Segoe UI", 14, "bold"),
+            text_color=TEKS_UTAMA
+        ).pack(side="left", expand=True)
+
+        ctk.CTkButton(
+            header, text="›", width=28, height=28, corner_radius=8,
+            fg_color="transparent", text_color=TEKS_UTAMA, hover_color="#E5E7EB",
+            font=ctk.CTkFont("Segoe UI", 16, "bold"),
+            command=lambda: self._geser_bulan(1)
+        ).pack(side="right")
+
+        # Grid tanggal
+        grid = ctk.CTkFrame(self.panel_kalender, fg_color="transparent")
+        grid.pack(fill="x", padx=12, pady=(0, 12))
+
+        for c in range(7):
+            grid.grid_columnconfigure(c, weight=1, uniform="kal")
+
+        hari_label = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
+        for c, h in enumerate(hari_label):
+            ctk.CTkLabel(
+                grid, text=h, font=ctk.CTkFont("Segoe UI", 11, "bold"),
+                text_color=TEKS_REDUP
+            ).grid(row=0, column=c, pady=(0, 6))
+
+        # Kumpulkan tanggal yang punya deadline tugas (belum selesai)
+        deadline_set = set()
+        for t in self.service.daftar_tugas.values():
+            if not t.selesai and t.deadline.year == self._kal_tahun and t.deadline.month == self._kal_bulan:
+                deadline_set.add(t.deadline.day)
+
+        hari_ini = date.today()
+        cal = calendar.monthcalendar(self._kal_tahun, self._kal_bulan)
+        for r, minggu in enumerate(cal, start=1):
+            for c, tgl in enumerate(minggu):
+                if tgl == 0:
+                    continue
+                is_today = (
+                    tgl == hari_ini.day
+                    and self._kal_bulan == hari_ini.month
+                    and self._kal_tahun == hari_ini.year
+                )
+                ada_tugas = tgl in deadline_set
+
+                if is_today:
+                    bg, fg = BIRU_UTAMA, "#FFFFFF"
+                elif ada_tugas:
+                    bg, fg = "#FEE2E2", "#B91C1C"
+                else:
+                    bg, fg = "transparent", TEKS_UTAMA
+
+                ctk.CTkLabel(
+                    grid, text=str(tgl), width=32, height=32, corner_radius=16,
+                    fg_color=bg, text_color=fg,
+                    font=ctk.CTkFont("Segoe UI", 12, "bold" if (is_today or ada_tugas) else "normal")
+                ).grid(row=r, column=c, pady=2)
+
+    def _geser_bulan(self, delta: int):
+        self._kal_bulan += delta
+        if self._kal_bulan > 12:
+            self._kal_bulan = 1
+            self._kal_tahun += 1
+        elif self._kal_bulan < 1:
+            self._kal_bulan = 12
+            self._kal_tahun -= 1
+        self._gambar_kalender()
 
     def _buat_kartu_tugas(self, t, skor, hari, row, col):
         warna = "#F3F4F6" if t.selesai else WARNA_KARTU.get(type(t).__name__, "#FEF6D8")
