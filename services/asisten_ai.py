@@ -62,6 +62,8 @@ class AsistenAI:
             )
         elif isinstance(tugas, TugasKelompok):
             info.append(f"Jumlah Anggota: {tugas.jumlah_anggota} orang")
+            if tugas.matkul is not None:
+                info.append(f"Mata Kuliah: {tugas.matkul.nama} ({tugas.matkul.sks} SKS)")
         if tugas.detail:
             info.append(f"Detail dari dosen: {tugas.detail}")
         return " | ".join(info)

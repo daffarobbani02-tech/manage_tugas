@@ -37,6 +37,8 @@ def tugas_ke_dict(tugas):
         d["bobot"] = tugas.bobot
     elif isinstance(tugas, TugasKelompok):
         d["jumlah_anggota"] = tugas.jumlah_anggota
+        if tugas.matkul is not None:
+            d["matkul_kode"] = tugas.matkul.kode
     return d
 
 
@@ -52,8 +54,13 @@ def dict_ke_tugas(d, service):
         tugas = TugasKuliah(d["kode"], d["judul"], deadline, estimasi,
                             matkul, int(d["bobot"]), detail)
     elif d["jenis"] == "TugasKelompok":
+        matkul = None
+        if d.get("matkul_kode"):                  # opsional
+            matkul = service.daftar_matkul.get(d["matkul_kode"])
+            if matkul is None:
+                raise ValueError(f"Mata kuliah {d['matkul_kode']} tidak ditemukan.")
         tugas = TugasKelompok(d["kode"], d["judul"], deadline, estimasi,
-                              int(d["jumlah_anggota"]), detail)
+                              int(d["jumlah_anggota"]), detail, matkul)
     elif d["jenis"] == "TugasPribadi":
         tugas = TugasPribadi(d["kode"], d["judul"], deadline, estimasi, detail)
     else:

@@ -55,8 +55,12 @@ class PengaturBeban:
                 raise ValueError("Bobot harus bilangan bulat 1 sampai 100.")
             if self.daftar_matkul.get(tugas.matkul.kode) is not tugas.matkul:
                 raise ValueError("Mata kuliah belum terdaftar.")
-        if isinstance(tugas, TugasKelompok) and not valid_anggota(tugas.jumlah_anggota):
-            raise ValueError("Tugas kelompok minimal 2 anggota.")
+        if isinstance(tugas, TugasKelompok):
+            if not valid_anggota(tugas.jumlah_anggota):
+                raise ValueError("Tugas kelompok minimal 2 anggota.")
+            if (tugas.matkul is not None
+                    and self.daftar_matkul.get(tugas.matkul.kode) is not tugas.matkul):
+                raise ValueError("Mata kuliah belum terdaftar.")
         if tugas.estimasi_jam is None:   # cek lain lolos dulu, baru panggil AI
             self._isi_estimasi_ai(tugas, asisten)
         if not valid_estimasi(tugas.estimasi_jam):
@@ -69,7 +73,8 @@ class PengaturBeban:
         if asisten is None:
             raise ValueError(
                 "Estimasi kosong. Isi estimasi sendiri atau aktifkan asisten AI.")
-        matkul = tugas.matkul.nama if isinstance(tugas, TugasKuliah) else None
+        matkul = getattr(tugas, "matkul", None)
+        matkul = matkul.nama if matkul is not None else None
         hasil = asisten.estimasi_selesai(tugas.judul, type(tugas).__name__,
                 tugas.detail, matkul=matkul,
                 faktor_kecepatan=self.faktor_kecepatan())
@@ -186,3 +191,19 @@ class PengaturBeban:
     def pantauan(self, hari_ini, periode="minggu"):
         """Ringkasan waktu belajar dari stopwatch. periode: "minggu" atau "bulan"."""
         return ringkasan(self.daftar_sesi, hari_ini, periode)
+    
+    def tanggal_dengan_deadline(self, tahun, bulan):
+        """{tanggal: jumlah tugas belum selesai} untuk satu bulan.
+        Dipakai kalender untuk memberi titik pada tanggal yang punya deadline."""
+        hasil = {}
+        for t in self.daftar_tugas.values():
+            if not t.selesai and t.deadline.year == tahun and t.deadline.month == bulan:
+                hasil[t.deadline] = hasil.get(t.deadline, 0) + 1
+        return hasil
+
+    def tugas_pada_tanggal(self, tanggal, hari_ini):
+        """Tugas belum selesai dengan deadline pada tanggal itu, skor tertinggi dulu.
+        Daftar kosong jika tidak ada, jadi pop up tinggal menampilkan 'tidak ada tugas'."""
+        cocok = [t for t in self.daftar_tugas.values()
+                 if not t.selesai and t.deadline == tanggal]
+        return sorted(cocok, key=lambda t: t.hitung_prioritas(hari_ini), reverse=True)

@@ -21,15 +21,20 @@ class TugasKuliah(Tugas):
 class TugasKelompok(Tugas):
     """Tugas kelompok. Butuh koordinasi, jadi prioritas ditambah tetap."""
 
-    def __init__(self, kode, judul, deadline, estimasi_jam, jumlah_anggota, detail=""):
+    def __init__(self, kode, judul, deadline, estimasi_jam, jumlah_anggota, detail="",
+                 matkul: MataKuliah = None):
         super().__init__(kode, judul, deadline, estimasi_jam, detail)
         self.jumlah_anggota = jumlah_anggota
+        self.matkul = matkul 
 
     def hitung_prioritas(self, hari_ini):
         return self.skor_urgensi(hari_ini) + 10
 
     def __str__(self):
-        return f"{super().__str__()} | Kelompok: {self.jumlah_anggota} anggota"
+        info = f"{super().__str__()} | Kelompok: {self.jumlah_anggota} anggota"
+        if self.matkul is not None:
+            info += f" | Matkul: {self.matkul.nama}"
+        return info
 
 
 class TugasPribadi(Tugas):
